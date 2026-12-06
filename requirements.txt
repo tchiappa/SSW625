@@ -1,1 +1,2 @@
 pytest>=8,<10
+google-genai==3.7.0
