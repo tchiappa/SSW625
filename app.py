@@ -1,11 +1,16 @@
 import streamlit as st
+from google import genai
+
+MODEL = "gemini-3.5-flash-lite"
 
 SUPPORTED_CASES = ("calculator", "task_counter")
 DEFAULT_TASK = "Investigate this program and explain the most important result to a beginner."
 
 
 def run_buddy():
-    st.session_state.result = f"Run clicked: {st.session_state.case_id} / {st.session_state.task}"
+    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+    response = client.models.generate_content(model=MODEL, contents=st.session_state.task)
+    st.session_state.result = response.text
 
 
 def reset():
