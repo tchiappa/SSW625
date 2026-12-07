@@ -141,7 +141,10 @@ def summarize(response):
     if output["exit_code"] not in (0, 1):
         return (f"The tests did not run properly (exit code {output['exit_code']}). "
                 "That is a tool problem, not a pass and not a confirmed bug.")
-    return f"Tests {output['status'].replace('_', ' ')} (exit code {output['exit_code']}): {last_line(output['output'])}"
+    # The lines that show what failed (E and FAILED), plus pytest's summary line.
+    lines = [line for line in output["output"].splitlines() if line.startswith(("E ", "FAILED"))]
+    excerpt = "\n".join(lines + [last_line(output["output"])])
+    return f"Tests {output['status'].replace('_', ' ')} (exit code {output['exit_code']}):\n```\n{excerpt}\n```"
 
 
 def last_line(text):
@@ -198,45 +201,11 @@ def show_trace(investigation):
 
 def show_report(investigation):
     st.subheader(f"Report: {investigation['case_id']}")
-    inspected = investigation["evidence"].get("inspect_case")
-    checks = investigation["evidence"].get("run_checks")
-
     with st.container(border=True):
-        st.markdown("#### Observed evidence")
-        st.caption("Taken directly from the tools, not written by the AI.")
-        if inspected:
-            st.markdown("**Written requirements:**")
-            st.markdown("\n".join(f"- {rule}" for rule in inspected["requirements"]))
-        else:
-            st.markdown("**Written requirements:** not collected")
-        if checks and checks["status"] == "timeout":
-            st.markdown("**Test status:** the tests did not finish (timed out). "
-                        "That is a tool problem: not a pass and not a confirmed bug.")
-        elif checks and checks["exit_code"] not in (0, 1):
-            st.markdown(f"**Test status:** the tests did not run properly (exit code {checks['exit_code']}). "
-                        "That is a tool problem: not a pass and not a confirmed bug.")
-        elif checks:
-            st.markdown(f"**Test status:** {checks['status'].replace('_', ' ')} (exit code {checks['exit_code']})")
-            st.caption("Exit code 0 means every test passed; 1 means at least one test failed. "
-                       "Lines starting with E show what a test expected and what it actually got.")
-            st.markdown("**Test output excerpt:**")
-            st.code(output_excerpt(checks["output"]), language="text")
-        else:
-            st.markdown("**Test status:** not run in this investigation")
-
-    with st.container(border=True):
-        st.markdown("#### Interpretation and suggestions")
-        st.caption("Written by the AI from the evidence above. Check it against the evidence.")
         if investigation["answer"]:
             st.markdown(investigation["answer"])
         else:
             st.warning("Investigation incomplete: there is no accepted final answer.")
-
-
-# The failure lines and the summary line from pytest output.
-def output_excerpt(output):
-    lines = [line for line in output.splitlines() if line.startswith(("E ", "FAILED"))]
-    return "\n".join(lines + [last_line(output)])
 
 
 # ---------- The page ----------
@@ -271,5 +240,5 @@ if "investigation" in st.session_state:
         st.info("Cached: this is the result of an identical earlier live run, not a fresh run.")
     if investigation["error"]:
         st.error(investigation["error"])
-    show_trace(investigation)
     show_report(investigation)
+    show_trace(investigation)
